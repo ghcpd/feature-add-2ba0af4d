@@ -134,7 +134,7 @@ def register(classname: str, cls: SchemaType) -> None:
     # in the same module as cls to avoid having multiple instances of the same
     # class in the registry
     if classname in _registry and not any(
-        each.__module__ == module for each in _registry[classname]
+        each.module == module for each in _registry[classname]
     ):
         _registry[classname].append(entry)
     elif classname not in _registry:
