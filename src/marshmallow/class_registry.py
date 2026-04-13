@@ -130,15 +130,21 @@ def register(classname: str, cls: SchemaType) -> None:
     # e.g. user.schemas.UserSchema
     fullpath = f"{module}.{classname}"
     entry = RegistryEntry(schema_class=cls, module=module)
-    # If the class is already registered; need to check if the entries are
-    # in the same module as cls to avoid having multiple instances of the same
-    # class in the registry
-    if classname in _registry and not any(
-        each.__module__ == module for each in _registry[classname]
-    ):
-        _registry[classname].append(entry)
-    elif classname not in _registry:
-        _registry[classname] = [entry]
+    entries = _registry.setdefault(classname, [])
+    # Replace the existing entry for the same module so repeated definitions
+    # do not create duplicates under the short class name.
+    for index, existing_entry in enumerate(entries):
+        if existing_entry.module == module:
+            entry = RegistryEntry(
+                schema_class=cls,
+                module=module,
+                registered_at=existing_entry.registered_at,
+                registration_count=existing_entry.registration_count + 1,
+            )
+            entries[index] = entry
+            break
+    else:
+        entries.append(entry)
 
     # Also register the full path
     if fullpath not in _registry:
@@ -195,7 +201,7 @@ def is_registered(classname: str) -> bool:
     return classname in _registry
 
 
-def get_all_schemas() -> dict[str, list[SchemaType]]:
+def get_all_schemas() -> dict[str, list[RegistryEntry]]:
     """Return a shallow copy of the entire registry.
 
     :returns: A dictionary mapping class names / full paths to lists of
