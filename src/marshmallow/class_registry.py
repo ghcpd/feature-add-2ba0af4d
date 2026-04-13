@@ -130,22 +130,24 @@ def register(classname: str, cls: SchemaType) -> None:
     # e.g. user.schemas.UserSchema
     fullpath = f"{module}.{classname}"
     entry = RegistryEntry(schema_class=cls, module=module)
-    # If the class is already registered; need to check if the entries are
-    # in the same module as cls to avoid having multiple instances of the same
-    # class in the registry
-    if classname in _registry and not any(
-        each.__module__ == module for each in _registry[classname]
-    ):
-        _registry[classname].append(entry)
-    elif classname not in _registry:
+    matching_entry = None
+    if classname in _registry:
+        for index, existing_entry in enumerate(_registry[classname]):
+            if existing_entry.module == module:
+                matching_entry = existing_entry
+                _registry[classname][index] = entry
+                break
+        else:
+            _registry[classname].append(entry)
+    else:
         _registry[classname] = [entry]
 
+    if matching_entry is not None:
+        entry.registered_at = matching_entry.registered_at
+        entry.registration_count = matching_entry.registration_count + 1
+
     # Also register the full path
-    if fullpath not in _registry:
-        _registry.setdefault(fullpath, []).append(entry)
-    else:
-        # If fullpath does exist, replace existing entry
-        _registry[fullpath] = [entry]
+    _registry[fullpath] = [entry]
 
     _fire_hooks("on_register", classname, cls)
 
