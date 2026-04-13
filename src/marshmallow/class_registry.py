@@ -133,12 +133,16 @@ def register(classname: str, cls: SchemaType) -> None:
     # If the class is already registered; need to check if the entries are
     # in the same module as cls to avoid having multiple instances of the same
     # class in the registry
-    if classname in _registry and not any(
-        each.__module__ == module for each in _registry[classname]
-    ):
-        _registry[classname].append(entry)
-    elif classname not in _registry:
+    if classname not in _registry:
         _registry[classname] = [entry]
+    else:
+        # Replace existing entry from the same module, or append if new module
+        for i, each in enumerate(_registry[classname]):
+            if each.module == module:
+                _registry[classname][i] = entry
+                break
+        else:
+            _registry[classname].append(entry)
 
     # Also register the full path
     if fullpath not in _registry:
